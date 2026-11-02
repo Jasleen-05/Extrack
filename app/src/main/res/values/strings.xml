@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Extrack</string>
+    <string name="tagline">Your money, in daily focus.</string>
+    <string name="expense_saved">Expense saved</string>
+    <string-array name="travel_frequency_options">
+        <item>Every day</item>
+        <item>Weekdays only</item>
+    </string-array>
+</resources>

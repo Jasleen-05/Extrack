@@ -1,0 +1,26 @@
+<resources>
+    <color name="ink">#172A26</color>
+    <color name="ink_muted">#71817C</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="canvas">#F4F7F5</color>
+    <color name="green">#167A5A</color>
+    <color name="green_dark">#0B6044</color>
+    <color name="mint">#DFF4E9</color>
+    <color name="mint_soft">#EEF8F2</color>
+    <color name="line">#E5ECE8</color>
+    <color name="orange">#D98936</color>
+    <color name="red">#C8544A</color>
+    <color name="danger_soft">#FCEBE9</color>
+    <color name="food">#FFF1D8</color>
+    <color name="travel">#E3F1FF</color>
+    <color name="groceries">#E5F5E8</color>
+    <color name="misc">#F2E9FF</color>
+    <color name="subscriptions">#FFE8E4</color>
+    <color name="buffer">#E6F1F1</color>
+    <color name="health">#FCE6EF</color>
+    <color name="bills">#EAEAFF</color>
+    <color name="entertainment">#FFF2D9</color>
+    <color name="rent">#E7EDF7</color>
+    <color name="blinkit">#FFE9D7</color>
+    <color name="saving">#DFF3E8</color>
+</resources>

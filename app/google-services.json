@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "784797933121",
+    "project_id": "extrack-f0458",
+    "storage_bucket": "extrack-f0458.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:784797933121:android:663671f52ff67c217cf0c0",
+        "android_client_info": {
+          "package_name": "com.extrack.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "784797933121-re8p4clffl97hm1890qbstali19m73uj.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.extrack.app",
+            "certificate_hash": "6402fba2402461a6b0f9b47f2baae859afc715b3"
+          }
+        },
+        {
+          "client_id": "784797933121-h7015od622vbalok77d8p6450ihsrmbd.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDvwQR-y9PcbKDF1hMqvHuCXCXFm5spNzc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "784797933121-h7015od622vbalok77d8p6450ihsrmbd.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
