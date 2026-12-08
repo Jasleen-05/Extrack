@@ -223,6 +223,18 @@
                 </LinearLayout>
             </LinearLayout>
 
+            <TextView
+                android:id="@+id/tvUpcomingPayments"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_button_soft"
+                android:padding="12dp"
+                android:text="₹0 planned later this month · included in Monthly left"
+                android:textColor="@color/green_dark"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
             <LinearLayout
                 android:id="@+id/budgetHint"
                 android:layout_width="match_parent"
@@ -350,12 +362,30 @@
                     android:textSize="12sp" />
             </LinearLayout>
 
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Swipe inside this list for older expenses · Tap one to edit"
+                android:textColor="@color/ink_muted"
+                android:textSize="12sp" />
+
+            <ScrollView
+                android:id="@+id/recentScrollView"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:fillViewport="false"
+                android:nestedScrollingEnabled="true"
+                android:scrollbars="vertical"
+                android:fadeScrollbars="false">
+
             <LinearLayout
                 android:id="@+id/recentContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
                 android:orientation="vertical" />
+            </ScrollView>
 
             <TextView
                 android:id="@+id/tvEmptyTransactions"

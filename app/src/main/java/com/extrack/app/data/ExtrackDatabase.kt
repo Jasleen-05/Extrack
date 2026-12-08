@@ -14,6 +14,7 @@ import com.extrack.app.model.ExpenseCategories
 import com.extrack.app.model.RecurringExpenseSchedule
 import com.extrack.app.model.FinancialSnapshot
 import com.extrack.app.model.RecurringExpenseTemplate
+import com.extrack.app.util.DateRanges
 import java.util.Calendar
 import java.util.UUID
 
@@ -479,7 +480,7 @@ class ExtrackDatabase(
                     if (!active) {
                         values.put(
                             "next_occurrence_at",
-                            nextMonthlyOccurrenceAfter(System.currentTimeMillis(), dayOfMonth(occurredAt))
+                            nextMonthlyOccurrenceAfter(maxOf(occurredAt, System.currentTimeMillis()), dayOfMonth(occurredAt))
                         )
                     }
                     values.put("active", 1)
@@ -678,8 +679,17 @@ class ExtrackDatabase(
 
     fun sumExpenses(startInclusive: Long, endExclusive: Long): Long {
         readableDatabase.rawQuery(
-            "SELECT COALESCE(SUM(amount_paise), 0) FROM expenses WHERE occurred_at >= ? AND occurred_at < ?",
-            arrayOf(startInclusive.toString(), endExclusive.toString())
+            "SELECT COALESCE(SUM(amount_paise), 0) FROM expenses WHERE occurred_at >= ? AND occurred_at < ? AND occurred_at < ?",
+            arrayOf(startInclusive.toString(), endExclusive.toString(), DateRanges.tomorrowStart().toString())
+        ).use { cursor ->
+            return if (cursor.moveToFirst()) cursor.getLong(0) else 0L
+        }
+    }
+
+    fun sumUpcomingExpenses(startInclusive: Long, endExclusive: Long): Long {
+        readableDatabase.rawQuery(
+            "SELECT COALESCE(SUM(amount_paise), 0) FROM expenses WHERE occurred_at >= ? AND occurred_at < ? AND occurred_at >= ?",
+            arrayOf(startInclusive.toString(), endExclusive.toString(), DateRanges.tomorrowStart().toString())
         ).use { cursor ->
             return if (cursor.moveToFirst()) cursor.getLong(0) else 0L
         }
@@ -688,22 +698,22 @@ class ExtrackDatabase(
     fun sumByCategory(startInclusive: Long, endExclusive: Long): Map<String, Long> {
         val result = mutableMapOf<String, Long>()
         readableDatabase.rawQuery(
-            "SELECT category_id, COALESCE(SUM(amount_paise), 0) FROM expenses WHERE occurred_at >= ? AND occurred_at < ? GROUP BY category_id",
-            arrayOf(startInclusive.toString(), endExclusive.toString())
+            "SELECT category_id, COALESCE(SUM(amount_paise), 0) FROM expenses WHERE occurred_at >= ? AND occurred_at < ? AND occurred_at < ? GROUP BY category_id",
+            arrayOf(startInclusive.toString(), endExclusive.toString(), DateRanges.tomorrowStart().toString())
         ).use { cursor ->
             while (cursor.moveToNext()) result[cursor.getString(0)] = cursor.getLong(1)
         }
         return result
     }
 
-    fun getRecentExpenses(limit: Int = 6): List<Expense> {
+    fun getExpenseHistory(): List<Expense> {
         val result = mutableListOf<Expense>()
         readableDatabase.rawQuery(
             """SELECT e.id, e.amount_paise, e.category_id, e.merchant, e.occurred_at,
                 e.recurring_template_id, COALESCE(r.active, 0)
                 FROM expenses e LEFT JOIN recurring_expenses r ON r.id = e.recurring_template_id
-                ORDER BY e.occurred_at DESC, e.id DESC LIMIT ?""",
-            arrayOf(limit.coerceIn(1, 50).toString())
+                ORDER BY e.occurred_at DESC, e.id DESC""",
+            null
         ).use { cursor ->
             while (cursor.moveToNext()) {
                 result += Expense(

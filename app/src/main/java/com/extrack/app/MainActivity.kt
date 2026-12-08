@@ -42,7 +42,9 @@ class MainActivity : Activity() {
     private lateinit var budgetHint: View
     private lateinit var budgetHintText: TextView
     private lateinit var categoryContainer: LinearLayout
+    private lateinit var recentScrollView: ScrollView
     private lateinit var recentContainer: LinearLayout
+    private lateinit var tvRecentCount: TextView
     private lateinit var tvEmptyTransactions: TextView
     private lateinit var spendingPieChart: SpendPieChartView
     private var expenseCategories: List<ExpenseCategory> = emptyList()
@@ -78,7 +80,9 @@ class MainActivity : Activity() {
         budgetHint = findViewById(R.id.budgetHint)
         budgetHintText = findViewById(R.id.tvBudgetHint)
         categoryContainer = findViewById(R.id.categoryContainer)
+        recentScrollView = findViewById(R.id.recentScrollView)
         recentContainer = findViewById(R.id.recentContainer)
+        tvRecentCount = findViewById(R.id.tvRecentCount)
         tvEmptyTransactions = findViewById(R.id.tvEmptyTransactions)
         spendingPieChart = findViewById(R.id.spendingPieChart)
 
@@ -111,6 +115,9 @@ class MainActivity : Activity() {
         val todayStart = DateRanges.todayStart()
         val tomorrowStart = DateRanges.tomorrowStart()
         val monthSpent = database.sumExpenses(monthStart, nextMonth)
+        val scheduledThisMonth = database.sumUpcomingExpenses(monthStart, nextMonth)
+        val committedThisMonth = monthSpent + scheduledThisMonth
+        val effectiveMonthlyLimit = (settings.monthlyLimitPaise - scheduledThisMonth).coerceAtLeast(0L)
         val todaySpent = database.sumExpenses(todayStart, tomorrowStart)
         val monthSpentBeforeToday = (monthSpent - todaySpent).coerceAtLeast(0L)
         val monthByCategory = database.sumByCategory(monthStart, nextMonth)
@@ -131,7 +138,7 @@ class MainActivity : Activity() {
         val travelSpentToday = travelIds.sumOf { todayByCategory[it] ?: 0L }
 
         val plannedToday = DailyBudgetCalculator.todayAllowancePaise(
-            monthlyLimitPaise = settings.monthlyLimitPaise,
+            monthlyLimitPaise = effectiveMonthlyLimit,
             spentBeforeTodayPaise = monthSpentBeforeToday,
             weekendExtraPercent = settings.weekendExtraPercent,
             fixedMonthlyPlansPaise = recurringMonthlyPlan,
@@ -142,7 +149,7 @@ class MainActivity : Activity() {
             travelSpentTodayPaise = travelSpentToday
         )
         val remainingFlexiblePool = DailyBudgetCalculator.remainingFlexiblePoolPaise(
-            monthlyLimitPaise = settings.monthlyLimitPaise,
+            monthlyLimitPaise = effectiveMonthlyLimit,
             spentBeforeTodayPaise = monthSpentBeforeToday,
             fixedMonthlyPlansPaise = recurringMonthlyPlan,
             fixedSpentThisMonthPaise = fixedSpentThisMonth,
@@ -159,7 +166,7 @@ class MainActivity : Activity() {
         val plannedFixedSpentToday = fixedSpentToday.values.sum() + travelCoveredToday
         val flexibleSpentToday = (todaySpent - plannedFixedSpentToday).coerceAtLeast(0L)
         val todayLeft = (plannedToday - flexibleSpentToday).coerceAtLeast(0L)
-        val monthlyLeft = (settings.monthlyLimitPaise - monthSpent).coerceAtLeast(0L)
+        val monthlyLeft = (settings.monthlyLimitPaise - committedThisMonth).coerceAtLeast(0L)
 
         val currentUser = FirebaseAuth.getInstance().currentUser
         val greetingName = currentUser?.displayName?.substringBefore(' ')
@@ -180,22 +187,25 @@ class MainActivity : Activity() {
             }
         } else when {
             settings.monthlyLimitPaise <= 0L -> "Set a monthly limit to get started"
-            monthSpent > settings.monthlyLimitPaise -> "${Money.format(monthSpent - settings.monthlyLimitPaise)} over your monthly limit"
-            monthSpent == settings.monthlyLimitPaise -> "Your monthly limit has been used up"
+            committedThisMonth > settings.monthlyLimitPaise -> "${Money.format(committedThisMonth - settings.monthlyLimitPaise)} over your monthly limit including scheduled payments"
+            committedThisMonth == settings.monthlyLimitPaise -> "Your monthly limit is fully used or scheduled"
             else -> "Your fixed plans leave no flexible amount today"
         }
         tvTodaySpent.text = "${Money.format(flexibleSpentToday)} flexible spent · ${Money.format(plannedFixedSpentToday)} in fixed plans"
         tvMonthlySpent.text = Money.format(monthSpent)
         tvMonthlyRemaining.text = if (settings.monthlyLimitPaise > 0L) Money.format(monthlyLeft) else "No limit"
+        val upcomingPayments = findViewById<TextView>(R.id.tvUpcomingPayments)
+        upcomingPayments.text = "${Money.format(scheduledThisMonth)} planned later this month · included in Monthly left"
+        upcomingPayments.visibility = if (scheduledThisMonth > 0L) View.VISIBLE else View.GONE
         progressToday.max = 100
         progressToday.progress = if (plannedToday > 0L) {
             ((flexibleSpentToday * 100L) / plannedToday).toInt().coerceIn(0, 100)
         } else 0
         val budgetHintMessage = when {
             settings.monthlyLimitPaise <= 0L -> "Set your limits to get a personal daily spend plan."
-            monthSpent > settings.monthlyLimitPaise -> "You've spent ${Money.format(monthSpent)} against your ${Money.format(settings.monthlyLimitPaise)} monthly limit (${Money.format(monthSpent - settings.monthlyLimitPaise)} over). Daily spending stays at ₹0 until next month or you raise the limit."
-            monthSpent == settings.monthlyLimitPaise -> "You've used this month's limit. Daily spending stays at ₹0 until next month or you raise the limit."
-            plannedToday > 0L && flexibleSpentToday > plannedToday -> "Today's flexible plan was ${Money.format(plannedToday)}. You spent ${Money.format(flexibleSpentToday)}, which is ${Money.format(flexibleSpentToday - plannedToday)} over, so nothing remains to spend today. Your daily plan recalculates tomorrow; ${Money.format(monthlyLeft)} remains this month."
+            committedThisMonth > settings.monthlyLimitPaise -> "Spent and scheduled payments total ${Money.format(committedThisMonth)} against your ${Money.format(settings.monthlyLimitPaise)} monthly limit (${Money.format(committedThisMonth - settings.monthlyLimitPaise)} over). Daily spending stays at ₹0 until you adjust the plan or raise the limit."
+            committedThisMonth == settings.monthlyLimitPaise -> "Spent and scheduled payments use this month's limit. Daily spending stays at ₹0 until you adjust the plan or raise the limit."
+            plannedToday > 0L && flexibleSpentToday > plannedToday -> "Today's flexible plan was ${Money.format(plannedToday)}. You spent ${Money.format(flexibleSpentToday)}, which is ${Money.format(flexibleSpentToday - plannedToday)} over, so nothing remains to spend today. Your daily plan recalculates tomorrow; ${Money.format(monthlyLeft)} remains this month after scheduled payments."
             remainingFlexiblePool < 0L -> "Fixed plans exceed this month's remaining limit by ${Money.format(-remainingFlexiblePool)}. Reduce travel or monthly plans to free daily spending."
             remainingFlexiblePool == 0L -> "Fixed plans use the full remaining monthly limit. Adjust a plan to free daily spending."
             else -> ""
@@ -205,7 +215,7 @@ class MainActivity : Activity() {
 
         renderSpendingPieChart(monthByCategory)
         renderCategoryBudgets(monthStart, nextMonth, categoryBudgets)
-        renderRecentExpenses(database.getRecentExpenses())
+        renderRecentExpenses(database.getExpenseHistory())
     }
 
     private fun renderSpendingPieChart(spends: Map<String, Long>) {
@@ -673,7 +683,9 @@ class MainActivity : Activity() {
 
     private fun renderRecentExpenses(expenses: List<Expense>) {
         recentContainer.removeAllViews()
+        tvRecentCount.text = "${expenses.size} total"
         tvEmptyTransactions.visibility = if (expenses.isEmpty()) View.VISIBLE else View.GONE
+        recentScrollView.visibility = if (expenses.isEmpty()) View.GONE else View.VISIBLE
         if (expenses.isEmpty()) return
 
         val card = LinearLayout(this).apply {
@@ -692,6 +704,14 @@ class MainActivity : Activity() {
             }
         }
         recentContainer.addView(card)
+
+        // Keep the history panel compact: it grows to fit up to six rows, then
+        // scrolls internally so older expenses do not lengthen the dashboard.
+        val visibleRows = expenses.size.coerceAtMost(6)
+        val dividerSpace = (visibleRows - 1).coerceAtLeast(0) * 5
+        recentScrollView.layoutParams = recentScrollView.layoutParams.apply {
+            height = dp(8 + visibleRows * 62 + dividerSpace)
+        }
     }
 
     private fun createExpenseRow(expense: Expense): View {
@@ -735,7 +755,9 @@ class MainActivity : Activity() {
             }
             val categoryLabel = if (parentTitle != null) "$parentTitle · ${category.title}" else category.title
             val monthlyLabel = if (expense.repeatsMonthly) " · Repeats monthly" else ""
-            text = "$categoryLabel · ${DateRanges.transactionLabel(expense.occurredAt)}$monthlyLabel"
+            val future = expense.occurredAt >= DateRanges.tomorrowStart()
+            val dateLabel = DateRanges.transactionLabel(expense.occurredAt)
+            text = "${if (future) "Planned · " else ""}$categoryLabel · $dateLabel$monthlyLabel"
             textSize = 11f
             setTextColor(getColor(R.color.ink_muted))
             maxLines = 1

@@ -2,6 +2,7 @@ package com.extrack.app
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.DatePickerDialog
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -20,10 +21,15 @@ import com.extrack.app.model.ExpenseCategories
 import com.extrack.app.model.ExpenseCategory
 import com.extrack.app.util.Money
 import com.extrack.app.util.SystemBarInsets
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 class AddExpenseActivity : Activity() {
     private lateinit var inputAmount: EditText
     private lateinit var inputMerchant: EditText
+    private lateinit var datePickerButton: TextView
     private lateinit var checkRepeatMonthly: CheckBox
     private lateinit var database: ExtrackDatabase
     private lateinit var titleExpense: TextView
@@ -36,6 +42,7 @@ class AddExpenseActivity : Activity() {
     private lateinit var entertainmentGroupButton: TextView
     private lateinit var savingGroupButton: TextView
     private var editingExpense: Expense? = null
+    private var selectedOccurredAt = System.currentTimeMillis()
     private var selectedCategoryId = "food"
     private var expenseCategories: List<ExpenseCategory> = emptyList()
     private val categoryTiles = mutableMapOf<String, TextView>()
@@ -49,6 +56,7 @@ class AddExpenseActivity : Activity() {
         database = ExtrackDatabase(this)
         inputAmount = findViewById(R.id.inputAmount)
         inputMerchant = findViewById(R.id.inputMerchant)
+        datePickerButton = findViewById(R.id.btnExpenseDate)
         checkRepeatMonthly = findViewById(R.id.checkRepeatMonthly)
         titleExpense = findViewById(R.id.tvExpenseTitle)
         subtitleExpense = findViewById(R.id.tvExpenseSubtitle)
@@ -61,6 +69,8 @@ class AddExpenseActivity : Activity() {
         savingGroupButton = findViewById(R.id.btnSavingGroup)
 
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
+        datePickerButton.setOnClickListener { showExpenseDatePicker() }
+        updateExpenseDateButton()
         saveButton.setOnClickListener { saveExpense() }
         deleteButton.setOnClickListener { confirmDeleteExpense() }
         billsGroupButton.setOnClickListener { showCategoryGroupDialog(ExpenseCategories.BILLS_ID) }
@@ -234,7 +244,7 @@ class AddExpenseActivity : Activity() {
                 amountPaise = amountPaise,
                 categoryId = selectedCategoryId,
                 merchant = inputMerchant.text.toString(),
-                occurredAt = System.currentTimeMillis(),
+                occurredAt = selectedOccurredAt,
                 repeatMonthly = checkRepeatMonthly.isChecked
             )
             true
@@ -244,7 +254,7 @@ class AddExpenseActivity : Activity() {
                 amountPaise = amountPaise,
                 categoryId = selectedCategoryId,
                 merchant = inputMerchant.text.toString(),
-                occurredAt = current.occurredAt,
+                occurredAt = selectedOccurredAt,
                 repeatMonthly = checkRepeatMonthly.isChecked
             )
         }
@@ -279,6 +289,8 @@ class AddExpenseActivity : Activity() {
         expenseCategories = database.getExpenseCategories()
         editingExpense = expense
         selectedCategoryId = expense.categoryId
+        selectedOccurredAt = expense.occurredAt
+        updateExpenseDateButton()
         inputAmount.setText(Money.inputValue(expense.amountPaise))
         inputMerchant.setText(expense.merchant)
         checkRepeatMonthly.isChecked = expense.repeatsMonthly
@@ -310,6 +322,52 @@ class AddExpenseActivity : Activity() {
             }
             .show()
     }
+
+    private fun showExpenseDatePicker() {
+        val selected = Calendar.getInstance().apply { timeInMillis = selectedOccurredAt }
+        DatePickerDialog(
+            this,
+            { _, year, month, dayOfMonth ->
+                selected.set(Calendar.YEAR, year)
+                selected.set(Calendar.MONTH, month)
+                selected.set(Calendar.DAY_OF_MONTH, dayOfMonth)
+                selected.set(Calendar.SECOND, 0)
+                selected.set(Calendar.MILLISECOND, 0)
+                selectedOccurredAt = selected.timeInMillis
+                updateExpenseDateButton()
+            },
+            selected.get(Calendar.YEAR),
+            selected.get(Calendar.MONTH),
+            selected.get(Calendar.DAY_OF_MONTH)
+        ).apply {
+            val lastDayOfCurrentMonth = Calendar.getInstance().apply {
+                set(Calendar.DAY_OF_MONTH, getActualMaximum(Calendar.DAY_OF_MONTH))
+                set(Calendar.HOUR_OF_DAY, 23)
+                set(Calendar.MINUTE, 59)
+                set(Calendar.SECOND, 59)
+                set(Calendar.MILLISECOND, 999)
+            }.timeInMillis
+            datePicker.maxDate = lastDayOfCurrentMonth
+        }.show()
+    }
+
+    private fun updateExpenseDateButton() {
+        val selected = Calendar.getInstance().apply { timeInMillis = selectedOccurredAt }
+        val today = Calendar.getInstance()
+        val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
+        val dateText = SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(selectedOccurredAt))
+        val dayLabel = when {
+            sameDay(selected, today) -> "Today · $dateText"
+            sameDay(selected, yesterday) -> "Yesterday · $dateText"
+            else -> SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(selectedOccurredAt))
+        }
+        datePickerButton.text = "📅   $dayLabel   · Change"
+        datePickerButton.contentDescription = "Expense date: $dayLabel. Tap to change the date."
+    }
+
+    private fun sameDay(first: Calendar, second: Calendar): Boolean =
+        first.get(Calendar.YEAR) == second.get(Calendar.YEAR) &&
+            first.get(Calendar.DAY_OF_YEAR) == second.get(Calendar.DAY_OF_YEAR)
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
